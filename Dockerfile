@@ -8,4 +8,4 @@ RUN pip install -r requirements.txt
 
 WORKDIR /contrans2026
 
-CMD ["python", "skeleton/app.py"]
+CMD ["python", "src/app.py"]
