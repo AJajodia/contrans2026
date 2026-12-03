@@ -2,14 +2,14 @@
 # provides its own database connection.
 
 services:
-  app:
-    image: contrans_image
-    ports:
-      - "8050:8050"
-    volumes:
-      - .:/contrans2026
-    networks:
-      - dbnetwork
+  # app:
+  #   image: contrans_image
+  #   ports:
+  #     - "8050:8050"
+  #   volumes:
+  #     - .:/contrans2026
+  #   networks:
+  #     - dbnetwork
 
   postgres:
     image: postgres:18.6

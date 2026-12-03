@@ -1,7 +1,6 @@
 import numpy as np
 import pandas as pd
 import os
-import dotenv
 import psycopg
 from sqlalchemy import create_engine
 
@@ -14,10 +13,9 @@ from dash.dependencies import Input, Output
 import dash_bootstrap_components as dbc
 
 # Connect to our deployed Neon DB
-dotenv.load_dotenv()
-NEON_DATABASE_URL_UNPOOLED = os.getenv('NEON_DATABASE_URL_UNPOOLED')
-NEON_DATABASE_URL_UNPOOLED = NEON_DATABASE_URL_UNPOOLED.replace('postgresql://', 'postgresql+psycopg://')
-engine = create_engine(NEON_DATABASE_URL_UNPOOLED, pool_pre_ping=True)
+NEON_DATABASE_URL_POOLED = os.getenv('NEON_DATABASE_URL_UNPOOLED')
+NEON_DATABASE_URL_POOLED = NEON_DATABASE_URL_POOLED.replace('postgresql://', 'postgresql+psycopg://')
+engine = create_engine(NEON_DATABASE_URL_POOLED, pool_pre_ping=True)
 
 # Create features we will need (using SQL) that won't change depending on what the user does
 myquery = '''
@@ -42,10 +40,11 @@ dropdown_options = [{'label': y, 'value': x} for x, y in
 
 
 # Add a custom style sheet to control how the dashboard looks
-external_stylesheets = [dbc.themes.BOOTSTRAP]
+external_stylesheets = [dbc.themes.SOLAR]
 
 # Define the Dash app as a Python variable
-app = Dash(__name__)
+app = Dash(__name__, external_stylesheets=external_stylesheets)
+server = app.server
 
 # Populate the Dashboard's layout
 app.layout = html.Div(
@@ -55,12 +54,15 @@ app.layout = html.Div(
         dcc.Tabs(
             [
                 dcc.Tab(label = 'Contact and Bio Info', children = [
-                    html.Img(id = 'bioimage')
+                    html.Div(html.Img(id = 'bioimage'), style={'width': '20%', 'float': 'left'}),
+                    html.Div(html.Div(id = 'biotable'), style={'width': '80%', 'float': 'right'})
                     ]),
                 dcc.Tab(label = 'How They Vote', children = [
                     dcc.Graph(id = 'vote_scatter')
                     ]),
-                dcc.Tab(label = 'Who Spends Money On Them?', children = []),
+                dcc.Tab(label = 'Who Spends Money On Them?', children = [
+                    dcc.Graph(id = 'expenditure_pie')
+                    ]),
                 dcc.Tab(label = 'What Bills Do They Sponsor?', children = [])
                 ]
             )
@@ -107,6 +109,41 @@ def make_scatterplot(b):
                      color_discrete_map = {'Democratic': 'blue', 'Republican':'Red'})
     return [fig]
 
+@app.callback([Output(component_id = 'biotable', component_property = 'children')], 
+              [Input(component_id = 'dropdown', component_property = 'value')])
+
+def biotable(b):
+    myquery = f'''
+        SELECT *
+        FROM members
+        WHERE bioguide_id='{b}'
+    '''
+    biodata = pd.read_sql_query(myquery, con=engine)
+    biodata = biodata.drop(['bioguide_id', 'image'], axis=1)
+    biodata = biodata.T.reset_index()
+    biodata.columns = ['', '']
+    mytable = dbc.Table.from_dataframe(biodata, striped=True, bordered=True, hover=True)
+    
+    return [mytable]
+
+@app.callback([Output(component_id = 'expenditure_pie', component_property = 'figure')], 
+              [Input(component_id = 'dropdown', component_property = 'value')])
+
+def pie_expenditure(b):
+    myquery = f'''
+        SELECT e.support_oppose_indicator, SUM(e.expenditure_amount) AS amount
+        FROM expenditures e 
+        INNER JOIN crosswalk c
+        ON e.fec_id = c.fec_id
+        WHERE c.bioguide_id = '{b}'
+        GROUP BY support_oppose_indicator
+    '''
+    
+    expenditure_data = pd.read_sql_query(myquery, con=engine)
+    expenditure_data['support_oppose_indicator'] = expenditure_data['support_oppose_indicator'].replace({'S': 'Support', 'O': 'Oppose'})
+    fig = px.pie(expenditure_data, names='support_oppose_indicator', values='amount')
+    return [fig]
+
 # Run the dashboard
 if __name__=='__main__':
-    app.run(debug=True, host='0.0.0.0', port='8050')
+    app.run(debug=True)
