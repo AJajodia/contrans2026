@@ -13,7 +13,7 @@ from dash.dependencies import Input, Output
 import dash_bootstrap_components as dbc
 
 # Connect to our deployed Neon DB
-NEON_DATABASE_URL_POOLED = os.getenv('NEON_DATABASE_URL_UNPOOLED')
+NEON_DATABASE_URL_POOLED = os.getenv('NEON_DATABASE_URL_POOLED')
 NEON_DATABASE_URL_POOLED = NEON_DATABASE_URL_POOLED.replace('postgresql://', 'postgresql+psycopg://')
 engine = create_engine(NEON_DATABASE_URL_POOLED, pool_pre_ping=True)
 
